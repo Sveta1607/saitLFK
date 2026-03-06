@@ -843,6 +843,31 @@ const MyBookingsPage: React.FC<{ currentUser: User | null; bookings: Booking[] }
   currentUser,
   bookings
 }) => {
+  // Локальный loading-state для имитации загрузки списка с сервера
+  const [isLoading, setIsLoading] = useState(true);
+  // Локальный error-state для имитации ошибки при загрузке
+  const [error, setError] = useState<string | null>(null);
+
+  // Эффект с setTimeout: сначала показываем «загрузка», затем либо список, либо ошибку
+  useEffect(() => {
+    // Каждый раз при смене пользователя перезапускаем «загрузку»
+    setIsLoading(true);
+    setError(null);
+    const timer = setTimeout(() => {
+      // Для наглядности иногда показываем ошибку (пример — 25% запросов «падают»)
+      const shouldFail = Math.random() < 0.25;
+      if (shouldFail) {
+        setError('Не удалось загрузить список записей. Попробуйте обновить страницу.');
+      } else {
+        setError(null);
+      }
+      setIsLoading(false);
+    }, 1000);
+
+    // Очищаем таймер при размонтировании или смене пользователя
+    return () => clearTimeout(timer);
+  }, [currentUser]);
+
   // Фильтруем только активные записи текущего пациента
   const userBookings = useMemo(
     () =>
@@ -872,22 +897,41 @@ const MyBookingsPage: React.FC<{ currentUser: User | null; bookings: Booking[] }
       {/* Карточка со списком записей пациента */}
       <div className="rounded-xl border bg-white p-6 text-sm">
         <h1 className="mb-4 text-lg font-semibold text-slate-900">Мои записи</h1>
-        {userBookings.length === 0 && (
-          <p className="text-slate-600">У вас пока нет активных записей.</p>
+        {/* Если идёт «загрузка» — показываем заглушку с индикатором */}
+        {isLoading && (
+          <div className="rounded-md border border-sky-100 bg-sky-50 px-3 py-2 text-xs text-sky-700">
+            Загрузка списка записей...
+          </div>
         )}
-        <ul className="space-y-2">
-          {userBookings.map((b) => (
-            <li
-              key={b.id}
-              className="flex items-center justify-between rounded-md border px-3 py-2"
-            >
-              <span className="text-xs text-slate-700">
-                {new Date(b.date).toLocaleDateString('ru-RU')}, {b.time}
-              </span>
-              <span className="text-[11px] text-slate-500">Статус: активна</span>
-            </li>
-          ))}
-        </ul>
+
+        {/* Если произошла «ошибка» — показываем сообщение об ошибке */}
+        {!isLoading && error && (
+          <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* Если нет загрузки и ошибки — показываем реальный список записей */}
+        {!isLoading && !error && (
+          <>
+            {userBookings.length === 0 && (
+              <p className="text-slate-600">У вас пока нет активных записей.</p>
+            )}
+            <ul className="space-y-2">
+              {userBookings.map((b) => (
+                <li
+                  key={b.id}
+                  className="flex items-center justify-between rounded-md border px-3 py-2"
+                >
+                  <span className="text-xs text-slate-700">
+                    {new Date(b.date).toLocaleDateString('ru-RU')}, {b.time}
+                  </span>
+                  <span className="text-[11px] text-slate-500">Статус: активна</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </main>
   );
